@@ -1039,3 +1039,843 @@
           setApiStatus('KG Var oranı (' + bttsPrice.toFixed(2) + ') çekildi.', 'ok', remaining);
           render();
         } catch (er
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rega Tahmin — Oran Analizi (The Odds API)</title>
+  <style>
+    :root {
+      --bg-main: #0b1311;
+      --bg-sidebar: #0d1614;
+      --bg-panel: #121c19;
+      --bg-input: #0b1210;
+      --bg-table: #121917;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-teal: rgba(45, 212, 191, 0.4);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --teal: #2dd4bf;
+      --green-bg: rgba(6, 78, 59, 0.72);
+      --green-border: rgba(16, 185, 129, 0.42);
+      --green-text: #6ee7b7;
+      --amber-bg: rgba(120, 53, 15, 0.55);
+      --amber-border: rgba(245, 158, 11, 0.42);
+      --amber-text: #fcd34d;
+      --red-bg: rgba(127, 29, 29, 0.52);
+      --red-border: rgba(244, 63, 94, 0.4);
+      --red-text: #fda4af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #122621 0%, var(--bg-main) 55%, #070d0b 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 28px; }
+    .brand-logo {
+      width: 34px; height: 34px; border-radius: 9px; background: #e2e8f0; color: #0f172a;
+      font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .brand-name { font-size: 16px; font-weight: 600; color: #fff; }
+    .nav-label {
+      font-size: 11px; font-weight: 600; color: #64748b; padding: 0 12px 8px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .nav-item {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border-radius: 11px; font-size: 14px; font-weight: 500; color: #cbd5e1;
+      background: transparent; border: none; cursor: pointer; text-align: left; margin-bottom: 4px;
+    }
+    .nav-item:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(16, 78, 63, 0.85), rgba(15, 46, 41, 0.35));
+      color: #5eead4; box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.22);
+    }
+
+    .sidebar-stats {
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.25);
+      border-radius: 12px; padding: 12px; font-size: 12px; color: var(--text-muted); line-height: 1.7;
+    }
+    .reset-link {
+      margin-top: 8px; background: none; border: none; color: #64748b;
+      font-size: 11px; cursor: pointer; text-decoration: underline; padding: 0;
+    }
+    .reset-link:hover { color: #fda4af; }
+
+    .main { flex: 1; min-width: 0; padding: 24px 28px; }
+
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: flex-start; gap: 14px; margin-bottom: 18px;
+    }
+    .title { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+    .subtitle { margin-top: 5px; font-size: 13px; color: var(--text-muted); }
+
+    .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .date-box {
+      display: flex; align-items: center; gap: 10px; background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: 12px; padding: 5px 11px 5px 5px;
+    }
+    .date-day {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--teal); color: #061311;
+      font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center;
+    }
+    .date-month { font-size: 12px; font-weight: 600; text-transform: capitalize; }
+    .date-weekday { font-size: 11px; color: var(--text-muted); text-transform: capitalize; }
+
+    .btn-teal-outline {
+      background: rgba(19, 78, 74, 0.45); border: 1px solid var(--border-teal);
+      color: #5eead4; padding: 8px 12px; border-radius: 10px; font-size: 12px;
+      font-weight: 600; cursor: pointer;
+    }
+    .btn-teal-outline:hover { background: rgba(19, 78, 74, 0.75); }
+    .btn-teal-solid {
+      background: var(--teal); border: none; color: #061311; padding: 9px 14px;
+      border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .btn-teal-solid:hover { background: #5eead4; }
+    .btn-teal-solid:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .view-toggle {
+      display: inline-flex; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 11px; padding: 3px; gap: 4px;
+    }
+    .view-btn {
+      border: none; background: transparent; color: var(--text-muted); font-size: 12px;
+      font-weight: 600; padding: 6px 13px; border-radius: 8px; cursor: pointer;
+    }
+    .view-btn.active { background: var(--teal); color: #061311; }
+
+    .api-bar {
+      background: rgba(15, 32, 28, 0.9);
+      border: 1px solid var(--border-teal);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .api-bar-top {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    }
+    .api-field { flex: 1; min-width: 170px; }
+    .api-status {
+      margin-top: 9px; font-size: 12px; color: var(--text-muted);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    }
+    .api-status.error { color: var(--red-text); }
+    .api-status.ok { color: var(--green-text); }
+
+    .filters {
+      display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px;
+      background: rgba(18, 28, 25, 0.92); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    .filter-col-league { grid-column: span 3; }
+    .filter-col-match { grid-column: span 4; }
+    .filter-col-odds { grid-column: span 2; }
+    .filter-col-period { grid-column: span 1; }
+    .filter-col-tol { grid-column: span 2; }
+
+    .filter-label {
+      display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .input-wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0 10px; height: 39px;
+    }
+    .input-wrap.highlight { border-color: var(--border-teal); }
+    .select-control, .text-control {
+      width: 100%; background: transparent; border: none; color: #fff;
+      font-size: 13px; outline: none; height: 37px;
+    }
+    .select-control option { background: #0b1210; color: #fff; }
+    .league-count { font-size: 11px; color: var(--text-muted); white-space: nowrap; margin-left: 6px; }
+
+    .summary-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .summary-line { font-size: 13px; color: var(--text-muted); }
+    .summary-line strong { color: #e2e8f0; }
+
+    .notice-box {
+      background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-text);
+      border-radius: 12px; padding: 10px 14px; font-size: 12px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+
+    .table-wrap {
+      overflow-x: auto; background: rgba(18, 25, 23, 0.96); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    table {
+      width: 100%; min-width: 980px; border-collapse: collapse;
+      font-size: 13px; font-variant-numeric: tabular-nums;
+    }
+    th {
+      color: var(--text-muted); font-size: 12px; font-weight: 500;
+      padding: 12px 10px; text-align: center; border-bottom: 1px solid var(--border);
+    }
+    th.left, td.left { text-align: left; }
+    th.sub-th { padding: 4px 10px 10px; }
+    th.group-th { padding: 10px 10px 4px; border-bottom: none; }
+    .border-l { border-left: 1px solid var(--border); }
+    td { padding: 12px 10px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, 0.045); }
+
+    tr.row-target { background: rgba(255, 255, 255, 0.025); font-weight: 600; color: #fff; }
+    tr.row-hitrate { background: rgba(0, 0, 0, 0.22); font-weight: 600; color: #e2e8f0; }
+    tr.row-match:hover { background: rgba(255, 255, 255, 0.03); }
+
+    .team-cell { display: flex; align-items: center; gap: 10px; }
+    .team-badge {
+      width: 24px; height: 24px; border-radius: 999px; display: inline-flex;
+      align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
+    }
+    .team-won { color: #fff; font-weight: 600; }
+    .team-lost { color: #cbd5e1; }
+    .score-cell { font-weight: 700; color: #fff; }
+
+    .odd-pill {
+      display: inline-block; min-width: 48px; padding: 4px 8px;
+      border-radius: 6px; font-size: 12px; color: var(--text-muted);
+    }
+    .odd-pill.won {
+      background: var(--green-bg); border: 1px solid var(--green-border);
+      color: var(--green-text); font-weight: 600;
+    }
+    .sim-cell { color: #34d399; font-weight: 600; }
+
+    .res-badge {
+      display: inline-block; min-width: 40px; padding: 4px 8px;
+      border-radius: 6px; font-size: 12px; font-weight: 600;
+    }
+    .badge-green { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green-text); }
+    .badge-amber { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-text); }
+    .badge-red { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red-text); }
+    .badge-neutral { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-muted); }
+
+    .empty-cell { padding: 36px 16px; color: var(--text-muted); text-align: center; }
+
+    .cards-summary {
+      background: var(--bg-table); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .cards-odds-summary {
+      display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px;
+      color: #cbd5e1; font-variant-numeric: tabular-nums;
+    }
+    .cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .match-card { background: var(--bg-table); border: 1px solid var(--border); border-radius: 16px; padding: 15px; }
+    .card-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+    .card-teams {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 12px; font-weight: 600; font-size: 14px;
+    }
+    .card-score {
+      background: rgba(0, 0, 0, 0.4); padding: 5px 10px; border-radius: 8px;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .card-score small { color: var(--text-muted); font-weight: 400; font-size: 11px; }
+    .card-odds-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; text-align: center; }
+    .card-odd-box {
+      border-radius: 8px; padding: 6px 4px; border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(0, 0, 0, 0.25); color: var(--text-muted); font-size: 12px;
+    }
+    .card-odd-box.won { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); }
+    .card-odd-box span { display: block; font-size: 10px; opacity: 0.8; margin-bottom: 2px; }
+    .card-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 18px; padding: 22px; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-title { font-size: 17px; font-weight: 600; }
+    .btn-close {
+      background: transparent; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 13px; padding: 6px 10px; border-radius: 8px;
+    }
+    .btn-close:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .modal-tabs {
+      display: flex; gap: 6px; background: rgba(0, 0, 0, 0.3);
+      padding: 4px; border-radius: 12px; margin-bottom: 14px;
+    }
+    .modal-tab {
+      flex: 1; border: none; background: transparent; color: #cbd5e1;
+      padding: 8px 6px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .modal-tab.active { background: var(--teal); color: #061311; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-row-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .form-input, .form-textarea {
+      width: 100%; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 10px; color: #fff; font-size: 13px; outline: none;
+    }
+    .form-input:focus, .form-textarea:focus { border-color: var(--teal); }
+    .form-textarea { font-family: ui-monospace, monospace; font-size: 11px; resize: vertical; }
+    .btn-submit {
+      width: 100%; background: var(--teal); color: #061311; border: none; border-radius: 11px;
+      padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 6px;
+    }
+    .error-box {
+      background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red-text);
+      border-radius: 9px; padding: 9px 12px; font-size: 12px; margin-bottom: 12px;
+    }
+    .help-text { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px; }
+
+    @media (max-width: 1100px) {
+      .sidebar { display: none; }
+      .filter-col-league { grid-column: span 6; }
+      .filter-col-match { grid-column: span 6; }
+      .filter-col-odds { grid-column: span 4; }
+      .filter-col-period { grid-column: span 4; }
+      .filter-col-tol { grid-column: span 4; }
+    }
+
+    @media (max-width: 720px) {
+      .main { padding: 14px 12px; }
+      .title { font-size: 24px; }
+      .filter-col-league, .filter-col-match, .filter-col-odds,
+      .filter-col-period, .filter-col-tol { grid-column: span 12; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .form-row-5 { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+  </head>
+<body>
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-logo">R</div>
+        <div class="brand-name">Rega Tahmin</div>
+      </div>
+      <div class="nav-label">Tahminler</div>
+      <button type="button" class="nav-item active">Oran Analizi</button>
+      <button type="button" class="nav-item" id="sidebarAddBtn">+ Arşiv / Maç Ekle</button>
+    </div>
+
+    <div class="sidebar-stats">
+      <div id="statHistorical">Arşivdeki maç: 0</div>
+      <div id="statTargets">Analiz listesi: 0 maç</div>
+      <button type="button" class="reset-link" id="resetDataBtn">Varsayılan verilere dön</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1 class="title">Oran Analizi</h1>
+        <p class="subtitle">Bir maç seç, benzer oranlı maçlar nasıl bitmiş gör.</p>
+      </div>
+
+      <div class="header-right">
+        <div class="header-actions">
+          <div class="date-box">
+            <div class="date-day" id="dateDay">26</div>
+            <div class="date-text">
+              <div class="date-month" id="dateMonth">Aralık</div>
+              <div class="date-weekday" id="dateWeekday">Cumartesi</div>
+            </div>
+          </div>
+          <button type="button" class="btn-teal-outline" id="headerAddBtn">+ Arşiv / Maç Ekle</button>
+        </div>
+
+        <div class="view-toggle">
+          <button type="button" class="view-btn" id="btnCardView">Kart</button>
+          <button type="button" class="view-btn active" id="btnTableView">Tablo</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="api-bar">
+      <div class="api-bar-top">
+        <div class="api-field">
+          <label class="filter-label" for="apiKeyInput">The Odds API Anahtarı (Cihazınızda saklanır)</label>
+          <div class="input-wrap">
+            <input type="password" id="apiKeyInput" class="text-control" placeholder="API anahtarınızı yapıştırın..." />
+          </div>
+        </div>
+
+        <div class="api-field">
+          <label class="filter-label" for="apiLeagueSelect">API Futbol Ligi</label>
+          <div class="input-wrap">
+            <select id="apiLeagueSelect" class="select-control">
+              <option value="soccer_turkey_super_league">Türkiye - Süper Lig</option>
+              <option value="soccer_epl">İngiltere - Premier League</option>
+              <option value="soccer_spain_la_liga">İspanya - La Liga</option>
+              <option value="soccer_germany_bundesliga">Almanya - Bundesliga</option>
+              <option value="soccer_italy_serie_a">İtalya - Serie A</option>
+              <option value="soccer_france_ligue_one">Fransa - Ligue 1</option>
+              <option value="soccer_uefa_champs_league">UEFA Şampiyonlar Ligi</option>
+              <option value="soccer_uefa_europa_league">UEFA Avrupa Ligi</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="btn-teal-outline" id="loadSportsBtn">Aktif Ligleri Güncelle</button>
+        <button type="button" class="btn-teal-solid" id="fetchOddsBtn">Günün Maçlarını Çek</button>
+      </div>
+      <div class="api-status" id="apiStatus">
+        <span>API'den MS 1, MS X, MS 2 ve 2.5 Üst oranları otomatik çekilir.</span>
+        <span id="quotaInfo"></span>
+      </div>
+    </section>
+
+    <section class="filters">
+      <div class="filter-col-league">
+        <label class="filter-label" for="leagueSelect">Lig</label>
+        <div class="input-wrap">
+          <select id="leagueSelect" class="select-control"></select>
+          <span class="league-count" id="leagueCount">0 maç</span>
+        </div>
+      </div>
+
+      <div class="filter-col-match">
+        <label class="filter-label" for="matchSelect">Maç</label>
+        <div class="input-wrap">
+          <select id="matchSelect" class="select-control"></select>
+        </div>
+      </div>
+
+      <div class="filter-col-odds">
+        <label class="filter-label" for="oddsSelect">Oranlar</label>
+        <div class="input-wrap">
+          <select id="oddsSelect" class="select-control">
+            <option value="5">5 oran (KG dahil)</option>
+            <option value="4">4 oran (MS + 2.5)</option>
+            <option value="3">3 oran (MS 1/X/2)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-col-period">
+        <label class="filter-label" for="periodSelect">Dönem</label>
+        <div class="input-wrap">
+          <select id="periodSelect" class="select-control">
+            <option value="all">Tümü</option>
+            <option value="6m">Son 6 ay</option>
+            <option value="1y">Son 1 yıl</option>
+            <option value="2y">Son 2 yıl</option>
+            <option value="3y">Son 3 yıl</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-col-tol">
+        <label class="filter-label" for="toleranceSelect">Oran 
+            loadSportsBtn.addEventListener('click', async function () {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          setApiStatus('Lütfen önce The Odds API anahtarınızı girin.', 'error');
+          return;
+        }
+        loadSportsBtn.disabled = true;
+        setApiStatus('Aktif futbol ligleri çekiliyor...', '');
+        try {
+          const res = await fetch(API_BASE + '/sports/?apiKey=' + encodeURIComponent(apiKey));
+          const remaining = res.headers.get('x-requests-remaining');
+          if (!res.ok) {
+            const errData = await res.json().catch(function () { return {}; });
+            throw new Error(errData.message || ('HTTP ' + res.status));
+          }
+          const sports = await res.json();
+          const soccerLeagues = sports.filter(function (s) {
+            return s.group === 'Soccer' && s.active && !s.has_outrights;
+          });
+          if (soccerLeagues.length === 0) throw new Error('Aktif futbol ligi bulunamadı.');
+
+          apiLeagueSelect.innerHTML = soccerLeagues.map(function (s) {
+            return '<option value="' + escapeHtml(s.key) + '">' + escapeHtml(s.title) + '</option>';
+          }).join('');
+          setApiStatus(soccerLeagues.length + ' aktif futbol ligi yüklendi.', 'ok', remaining);
+        } catch (err) {
+          setApiStatus('Hata: ' + err.message, 'error');
+        } finally {
+          loadSportsBtn.disabled = false;
+        }
+      });
+
+      fetchOddsBtn.addEventListener('click', async function () {
+        const apiKey = apiKeyInput.value.trim();
+        const sportKey = apiLeagueSelect.value;
+        const leagueTitle = apiLeagueSelect.options[apiLeagueSelect.selectedIndex]?.text || sportKey;
+
+        if (!apiKey) {
+          setApiStatus('Lütfen önce The Odds API anahtarınızı girin.', 'error');
+          return;
+        }
+
+        fetchOddsBtn.disabled = true;
+        setApiStatus(leagueTitle + ' maçları çekiliyor...', '');
+
+        try {
+          const url = API_BASE + '/sports/' + encodeURIComponent(sportKey) +
+            '/odds/?apiKey=' + encodeURIComponent(apiKey) +
+            '&regions=eu&markets=h2h,totals&oddsFormat=decimal';
+          const res = await fetch(url);
+          const remaining = res.headers.get('x-requests-remaining');
+
+          if (!res.ok) {
+            const errData = await res.json().catch(function () { return {}; });
+            throw new Error(errData.message || ('HTTP ' + res.status));
+          }
+
+          const events = await res.json();
+          if (!Array.isArray(events) || events.length === 0) {
+            setApiStatus('Bu ligde şu an açık maç/oran bulunamadı.', 'error', remaining);
+            return;
+          }
+
+          const importedTargets = [];
+
+          for (const ev of events) {
+            const bookmakers = Array.isArray(ev.bookmakers) ? ev.bookmakers : [];
+            if (bookmakers.length === 0) continue;
+
+            let h2hBook = bookmakers.find(function (b) {
+              return b.key === 'pinnacle' && b.markets?.some(function (m) { return m.key === 'h2h'; });
+            }) || bookmakers.find(function (b) {
+              return b.markets?.some(function (m) { return m.key === 'h2h'; });
+            });
+
+            if (!h2hBook) continue;
+
+            const h2hMarket = h2hBook.markets.find(function (m) { return m.key === 'h2h'; });
+            const ms1Out = h2hMarket.outcomes.find(function (o) { return o.name === ev.home_team; });
+            const msXOut = h2hMarket.outcomes.find(function (o) { return o.name === 'Draw'; });
+            const ms2Out = h2hMarket.outcomes.find(function (o) { return o.name === ev.away_team; });
+
+            if (!ms1Out || !msXOut || !ms2Out) continue;
+
+            let over25Val = null;
+            const totalsBook = bookmakers.find(function (b) {
+              return b.key === h2hBook.key && b.markets?.some(function (m) {
+                return m.key === 'totals' && m.outcomes?.some(function (o) { return o.name === 'Over' && o.point === 2.5; });
+              });
+            }) || bookmakers.find(function (b) {
+              return b.markets?.some(function (m) {
+                return m.key === 'totals' && m.outcomes?.some(function (o) { return o.name === 'Over' && o.point === 2.5; });
+              });
+            });
+
+            if (totalsBook) {
+              const tMarket = totalsBook.markets.find(function (m) {
+                return m.key === 'totals' && m.outcomes?.some(function (o) { return o.name === 'Over' && o.point === 2.5; });
+              });
+              const overOut = tMarket?.outcomes.find(function (o) { return o.name === 'Over' && o.point === 2.5; });
+              if (overOut && typeof overOut.price === 'number') over25Val = overOut.price;
+            }
+
+            importedTargets.push({
+              id: 'api-' + ev.id,
+              apiEventId: ev.id,
+              apiSportKey: sportKey,
+              commenceTime: ev.commence_time,
+              league: leagueTitle,
+              homeTeam: ev.home_team,
+              awayTeam: ev.away_team,
+              bookmaker: h2hBook.title,
+              odds: {
+                ms1: ms1Out.price,
+                msX: msXOut.price,
+                ms2: ms2Out.price,
+                over25: over25Val,
+                bttsYes: null
+              }
+            });
+          }
+
+          if (importedTargets.length === 0) {
+            setApiStatus('Maçlar geldi ancak geçerli 1X2 oranı çıkarılamadı.', 'error', remaining);
+            return;
+          }
+
+          const incomingIds = new Set(importedTargets.map(function (m) { return m.id; }));
+          const kept = state.targetMatches.filter(function (m) { return !incomingIds.has(m.id); });
+          state.targetMatches = importedTargets.concat(kept);
+          state.selectedLeague = leagueTitle;
+          state.selectedMatchId = importedTargets[0].id;
+
+          if (state.oddsCount === 5 && importedTargets[0].odds.bttsYes === null) {
+            state.oddsCount = 4;
+            oddsSelect.value = '4';
+          }
+
+          safeSave(STORAGE_KEY_TARGETS, state.targetMatches);
+          setApiStatus(leagueTitle + ': ' + importedTargets.length + ' maç gerçek oranlarıyla yüklendi.', 'ok', remaining);
+          render();
+        } catch (err) {
+          setApiStatus('API Hatası: ' + err.message, 'error');
+        } finally {
+          fetchOddsBtn.disabled = false;
+        }
+      });
+
+      async function fetchBttsForMatch(targetMatch) {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          setApiStatus('KG Var çekmek için API anahtarınızı girin.', 'error');
+          return;
+        }
+        if (!targetMatch.apiEventId || !targetMatch.apiSportKey) {
+          setApiStatus('Bu maç API üzerinden gelmediği için KG Var çekilemiyor.', 'error');
+          return;
+        }
+
+        setApiStatus(targetMatch.homeTeam + ' - ' + targetMatch.awayTeam + ' için KG Var oranı çekiliyor...', '');
+        try {
+          const url = API_BASE + '/sports/' + encodeURIComponent(targetMatch.apiSportKey) +
+            '/events/' + encodeURIComponent(targetMatch.apiEventId) +
+            '/odds?apiKey=' + encodeURIComponent(apiKey) +
+            '&regions=eu&markets=btts&oddsFormat=decimal';
+          const res = await fetch(url);
+          const remaining = res.headers.get('x-requests-remaining');
+          if (!res.ok) {
+            const errData = await res.json().catch(function () { return {}; });
+            throw new Error(errData.message || ('HTTP ' + res.status));
+          }
+          const data = await res.json();
+          const bookmakers = Array.isArray(data.bookmakers) ? data.bookmakers : [];
+          let bttsPrice = null;
+          for (const b of bookmakers) {
+            const mkt = b.markets?.find(function (m) { return m.key === 'btts'; });
+            const yesOut = mkt?.outcomes?.find(function (o) { return o.name === 'Yes'; });
+            if (yesOut && typeof yesOut.price === 'number') {
+              bttsPrice = yesOut.price;
+              break;
+            }
+          }
+
+          if (bttsPrice === null) {
+            setApiStatus('Bürolar bu maç için KG Var (BTTS) oranı sunmamış.', 'error', remaining);
+            return;
+          }
+
+          targetMatch.odds.bttsYes = bttsPrice;
+          safeSave(STORAGE_KEY_TARGETS, state.targetMatches);
+          setApiStatus('KG Var oranı (' + bttsPrice.toFixed(2) + ') çekildi.', 'ok', remaining);
+          render();
+        } catch (err) {
+          setApiStatus('KG Var Hatası: ' + err.message, 'error');
+        }
+      }
+
+      function renderFilters() {
+        const leagues = Array.from(new Set(state.targetMatches.map(function (m) { return m.league; })));
+        leagueSelect.innerHTML = '<option value="ALL">Tüm ligler</option>' +
+          leagues.map(function (l) {
+            return '<option value="' + escapeHtml(l) + '">' + escapeHtml(l) + '</option>';
+          }).join('');
+        if (state.selectedLeague !== 'ALL' && !leagues.includes(state.selectedLeague)) {
+          state.selectedLeague = 'ALL';
+        }
+        leagueSelect.value = state.selectedLeague;
+
+        const filteredTargets = state.selectedLeague === 'ALL'
+          ? state.targetMatches
+          : state.targetMatches.filter(function (m) { return m.league === state.selectedLeague; });
+
+        leagueCount.textContent = filteredTargets.length + ' maç';
+
+        matchSelect.innerHTML = filteredTargets.map(function (m) {
+          return '<option value="' + escapeHtml(m.id) + '">' +
+            escapeHtml(m.homeTeam + ' - ' + m.awayTeam) +
+            '</option>';
+        }).join('');
+
+        if (!filteredTargets.some(function (m) { return m.id === state.selectedMatchId; }) && filteredTargets.length > 0) {
+          state.selectedMatchId = filteredTargets[0].id;
+        }
+        matchSelect.value = state.selectedMatchId;
+
+        document.getElementById('statHistorical').textContent = 'Arşivdeki maç: ' + state.historicalMatches.length;
+        document.getElementById('statTargets').textContent = 'Analiz listesi: ' + state.targetMatches.length + ' maç';
+      }
+
+      function render() {
+        renderFilters();
+
+        const targetMatch = state.targetMatches.find(function (m) {
+          return m.id === state.selectedMatchId;
+        }) || state.targetMatches[0];
+
+        const analysis = analyzeMatches(targetMatch);
+
+        summaryLine.innerHTML = 'Benzer oranlı <strong>' + analysis.matches.length +
+          ' maç</strong> bulundu. Renkli oranlar tuttu.' +
+          (targetMatch.bookmaker ? ' <span style="font-size:11px;color:#64748b;">(Kaynak: ' + escapeHtml(targetMatch.bookmaker) + ')</span>' : '');
+
+        if (targetMatch.apiEventId && targetMatch.odds.bttsYes === null) {
+          bttsActionWrap.innerHTML = '<button type="button" class="btn-teal-outline" id="fetchBttsBtn">Bu Maçın KG Var Oranını Çek</button>';
+          document.getElementById('fetchBttsBtn').addEventListener('click', function () {
+            fetchBttsForMatch(targetMatch);
+          });
+        } else {
+          bttsActionWrap.innerHTML = '';
+        }
+
+        if (analysis.missingTargetKeys.length > 0) {
+          const names = analysis.missingTargetKeys.map(function (k) { return KEY_LABELS[k]; }).join(', ');
+          missingOddsNotice.style.display = 'flex';
+          missingOddsNotice.className = 'notice-box';
+          missingOddsNotice.innerHTML =
+            '<span>Seçili maçta şu oran(lar) yok: <strong>' + escapeHtml(names) +
+            '</strong>. "KG Var Oranını Çek" butonunu kullanın veya <strong>Oranlar</strong> filtresini düşürün.</span>';
+        } else {
+          missingOddsNotice.style.display = 'none';
+        }
+
+        btnCardView.classList.toggle('active', state.viewMode === 'card');
+        btnTableView.classList.toggle('active', state.viewMode === 'table');
+
+        if (state.viewMode === 'table') renderTable(targetMatch, analysis);
+        else renderCards(targetMatch, analysis);
+      }
+
+      function renderTable(targetMatch, analysis) {
+        let rowsHtml = '';
+        if (analysis.matches.length === 0) {
+          rowsHtml = '<tr><td colspan="13" class="empty-cell">' +
+            (analysis.missingTargetKeys.length > 0
+              ? 'Seçili oran grubu için hedef maçta eksik oran bulunuyor.'
+              : 'Seçilen ±%' + state.tolerance + ' oran farkı ve dönem kriterine uyan geçmiş maç bulunamadı.') +
+            '</td></tr>';
+        } else {
+          rowsHtml = analysis.matches.map(function (item) {
+            const m = item.match;
+            const homeWon = m.ftHome > m.ftAway;
+            const awayWon = m.ftAway > m.ftHome;
+            const wm = item.winningMarkets;
+
+            return '<tr class="row-match">' +
+              '<td class="left" style="color:#94a3b8;">' + escapeHtml(formatTurkishDate(m.date)) + '</td>' +
+              '<td class="left"><div class="team-cell">' +
+                '<span class="team-badge" style="' + getTeamBadgeStyle(m.homeTeam) + '">' + escapeHtml(getTeamInitials(m.homeTeam)) + '</span>' +
+                '<span class="' + (homeWon ? 'team-won' : 'team-lost') + '">' + escapeHtml(m.homeTeam) + '</span>' +
+              '</div></td>' +
+              '<td class="score-cell">' + m.ftHome + ' - ' + m.ftAway + '</td>' +
+              '<td class="left"><div class="team-cell">' +
+                '<span class="team-badge" style="' + getTeamBadgeStyle(m.awayTeam) + '">' + escapeHtml(getTeamInitials(m.awayTeam)) + '</span>' +
+                '<span class="' + (awayWon ? 'team-won' : 'team-lost') + '">' + escapeHtml(m.awayTeam) + '</span>' +
+              '</div></td>' +
+              '<td style="color:#94a3b8;">' + (item.hasHt ? (m.htHome + '-' + m.htAway) : '-') + '</td>' +
+              '<td><span class="odd-pill ' + (wm.ms1 ? 'won' : '') + '">' + formatOdd(m.odds.ms1) + '</span></td>' +
+              '<td><span class="odd-pill ' + (wm.msX ? 'won' : '') + '">' + formatOdd(m.odds.msX) + '</span></td>' +
+              '<td><span class="odd-pill ' + (wm.ms2 ? 'won' : '') + '">' + formatOdd(m.odds.ms2) + '</span></td>' +
+              '<td><span class="odd-pill ' + (wm.over25 ? 'won' : '') + '">' + formatOdd(m.odds.over25) + '</span></td>' +
+              '<td><span class="odd-pill ' + (wm.bttsYes ? 'won' : '') + '">' + formatOdd(m.odds.bttsYes) + '</span></td>' +
+              '<td class="sim-cell">' + escapeHtml(formatSimilarity(item.similarity)) + '</td>' +
+              '<td class="border-l"><span class="res-badge ' + (!item.hasHt ? 'badge-neutral' : (item.isTurnaround ? 'badge-amber' : 'badge-green')) + '">' + (item.hasHt ? escapeHtml(item.htFt) : '-') + '</span></td>' +
+              '<td><span class="res-badge ' + (item.isOver25 ? 'badge-green' : 'badge-red') + '">' + (item.isOver25 ? 'Üst' : 'Alt') + '</span></td>' +
+            '</tr>';
+          }).join('');
+        }
+
+        contentArea.innerHTML =
+          '<div class="table-wrap"><table>' +
+            '<thead>' +
+              '<tr>' +
+                '<th rowspan="2" class="left">Tarih</th>' +
+                '<th rowspan="2" class="left">Ev sahibi</th>' +
+                '<th rowspan="2">Skor</th>' +
+                '<th rowspan="2" class="left">Deplasman</th>' +
+                '<th rowspan="2">İY</th>' +
+                '<th rowspan="2">MS 1</th>' +
+                '<th rowspan="2">MS X</th>' +
+                '<th rowspan="2">MS 2</th>' +
+                '<th rowspan="2">2.5 Üst</th>' +
+                '<th rowspan="2">KG Var</th>' +
+                '<th rowspan="2">Benzerlik</th>' +
+                '<th colspan="2" class="group-th border-l">Sonuçlar</th>' +
+              '</tr>' +
+              '<tr><th class="sub-th border-l">İY/MS</th><th class="sub-th">2.5</th></tr>' +
+            '</thead>' +
+            '<tbody>' +
+              '<tr class="row-target">' +
+                '<td colspan="5" class="left">Bu maç: ' + escapeHtml(targetMatch.homeTeam + ' - ' + targetMatch.awayTeam) + '</td>' +
+                '<td>' + formatOdd(targetMatch.odds.ms1) + '</td>' +
+                '<td>' + formatOdd(targetMatch.odds.msX) + '</td>' +
+                '<td>' + formatOdd(targetMatch.odds.ms2) + '</td>' +
+                '<td>' + formatOdd(targetMatch.odds.over25) + '</td>' +
+                '<td>' + formatOdd(targetMatch.odds.bttsYes) + '</td>' +
+                '<td></td><td colspan="2" class="border-l"></td>' +
+              '</tr>' +
+              '<tr class="row-hitrate">' +
+                '<td colspan="5" class="left">Tutma oranı</td>' +
+                '<td>' + formatHitRate(analysis.hitRates.ms1) + '</td>' +
+                '<td>' + formatHitRate(analysis.hitRates.msX) + '</td>' +
+                '<td>' + formatHitRate(analysis.hitRates.ms2) + '</td>' +
+                '<td>' + formatHitRate(analysis.hitRates.over25) + '</td>' +
+                '<td>' + formatHitRate(analysis.hitRates.bttsYes) + '</td>' +
+                '<td></td><td colspan="2" class="border-l"></td>' +
+              '</tr>' +
+              rowsHtml +
+            '</tbody>' +
+          '</table></div>';
+      }
+
+      function renderCards(targetMatch, analysis) {
+        const cardsHtml = analysis.matches.length === 0
+          ? '<div class="match-card empty-cell" style="grid-column:1/-1;">Eşleşen geçmiş maç bulunamadı.</div>'
+          : analysis.matches.map(function (item) {
+              const m = item.match;
+              const wm = item.winningMarkets;
+              return '<div class="match-card">' +
+                '<div class="card-top"><span>' + escapeHtml(formatTurkishDate(m.date) + ' · ' + m.league) + '</span>' +
+                '<span class="sim-cell">Benzerlik ' + escapeHtml(formatSimilarity(item.similarity)) + '</span></div>' +
+                '<div class="card-teams"><span>' + escapeHtml(m.homeTeam) + '</span>' +
+                '<span class="card-score">' + m.ftHome + ' - ' + m.ftAway +
+                (item.hasHt ? ' <small>(İY ' + m.htHome + '-' + m.htAway + ')</small>' : '') + '</span>' +
+                '<span>' + escapeHtml(m.awayTeam) + '</span></div>' +
+                '<div class="card-odds-grid">' +
+                  '<div class="card-odd-box ' + (wm.ms1 ? 'won' : '') + '"><span>MS 1</span>' + formatOdd(m.odds.ms1) + '</div>' +
+                  '<div class="card-odd-box ' + (wm.msX ? 'won' : '') + '"><span>MS X</span>' + formatOdd(m.odds.msX) + '</div>' +
+                  '<div class="card-odd-box ' + (wm.ms2 ? 'won' : '') + '"><span>MS 2</span>' + formatOdd(m.odds.ms2) + '</div>' +
+                  '<div class="card-odd-box ' + (wm.over25 ? 'won' : '') + '"><span>2.5 Ü</span>' + formatOdd(m.odds.over25) + '</div>' +
+                  '<div class="card-odd-box ' + (wm.bttsYes ? 'won' : '') + '"><span>KG V</span>' + formatOdd(m.odds.bttsYes) + '</div>' +
+                '</div>' +
+                '<div class="card-footer">' +
+                  '<span class="res-badge ' + (!item.hasHt ? 'badge-neutral' : (item.isTurnaround ? 'badge-amber' : 'badge-green')) + '">İY/MS: ' + (item.hasHt ? escapeHtml(item.htFt) : '-') + '</span>' +
+                  '<span class="res-badge ' + (item.isOver25 ? 'badge-green' : 'badge-red') + '">2.5 ' + (item.isOver25 ? 'Üst' : 'Alt') + '</span>' +
+                '</div>' +
+              '</div>';
+            }).join('');
+
+        contentArea.innerHTML =
+          '<div class="cards-summary">' +
+            '<strong>Bu maç: ' + escapeHtml(targetMatch.homeTeam + ' - ' + targetMatch.awayTeam) + '</strong>' +
+            '<div class="cards-odds-summary">' +
+              '<span>MS 1: ' + formatOdd(targetMatch.odds.ms1) + ' (' + formatHitRate(analysis.hitRates.ms1) + ')</span>' +
+              '<span>MS X: ' + formatOdd(targetMatch.odds.msX) + ' (' + formatHitRate(analysis.hitRates.msX) + ')</span>' +
+              '<span>MS 2: ' + formatOdd(targetMatch.odds.ms2) + ' (' + formatHitRate(analysis.hitRates.ms2) + ')</span>' +
+              '<span>2.5 Üst: ' + formatOdd(targetMatch.odds.over25) + ' (' + formatHitRate(analysis.hitRates.over25) +
